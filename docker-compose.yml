@@ -1,0 +1,42 @@
+version: "3.8"
+
+services:
+  # ── Go Backend API + WebSocket Proxy ──
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock  # Access host Docker daemon
+    environment:
+      - GIN_MODE=release
+    restart: unless-stopped
+    depends_on:
+      - scenario-builder
+
+  # ── React Frontend (dev mode) ──
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://backend:8080
+    depends_on:
+      - backend
+
+  # ── Build scenario images on startup ──
+  scenario-builder:
+    image: docker:24-cli
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./scenarios:/scenarios
+    command: >
+      sh -c "
+        echo '🔨 Building scenario images...' &&
+        docker build -t devops-lab/broken-nginx:latest /scenarios/broken-nginx/ &&
+        echo '✅ All scenario images built.'
+      "
